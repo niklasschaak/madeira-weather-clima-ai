@@ -1,0 +1,26 @@
+{
+"id": "./",
+"name": "Madeira Wetter & GIS",
+"short_name": "Madeira",
+"description": "Live-Wetter, 3-Modell-Vergleich (ECMWF, DWD ICON, GFS), GIS-Karte und IPMA-Warnungen für Madeira.",
+"lang": "de",
+"start_url": "./",
+"scope": "./",
+"display": "standalone",
+"background_color": "#f2f6fa",
+"theme_color": "#255c7d",
+"icons": [
+{
+"src": "./icon.svg",
+"sizes": "any",
+"type": "image/svg+xml",
+"purpose": "any"
+},
+{
+"src": "./icon.svg",
+"sizes": "512x512",
+"type": "image/svg+xml",
+"purpose": "maskable"
+}
+]
+}
