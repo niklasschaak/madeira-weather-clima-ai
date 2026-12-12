@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Vollflächiger Hintergrund (wichtig für Android Adaptive/Maskable Icons) -->
+  <rect width="512" height="512" fill="#255c7d"/>
+  <!-- Sonne & Gebirgssilhouette innerhalb der 80%-Safe-Zone -->
+  <circle cx="348" cy="176" r="44" fill="#e8d8a2"/>
+  <path d="M96 368 L216 178 L296 286 L346 226 L416 368 Z" fill="#f2f6fa"/>
+  <path d="M156 368 L216 266 L276 368 Z" fill="#94b5ca" opacity="0.65"/>
+  <rect x="96" y="368" width="320" height="12" rx="6" fill="#a7cfe6" opacity="0.72"/>
+</svg>
