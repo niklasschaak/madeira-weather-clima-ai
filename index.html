@@ -1,0 +1,2660 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f2f6fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111519" media="(prefers-color-scheme: dark)">
+  <title>Madeira Wetter &amp; GIS</title>
+
+  <!-- Inline-SVG App-Icon (Data-URI) für Android Homescreen -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23255c7d'/%3E%3Ccircle cx='46' cy='19' r='7' fill='%23e8d8a2'/%3E%3Cpath d='M8 48 L25 21 L37 36 L45 27 L56 48 Z' fill='%23f2f6fa'/%3E%3Cpath d='M16 48 L25 34 L34 48 Z' fill='%2394b5ca' opacity='0.65'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23255c7d'/%3E%3Ccircle cx='46' cy='19' r='7' fill='%23e8d8a2'/%3E%3Cpath d='M8 48 L25 21 L37 36 L45 27 L56 48 Z' fill='%23f2f6fa'/%3E%3Cpath d='M16 48 L25 34 L34 48 Z' fill='%2394b5ca' opacity='0.65'/%3E%3C/svg%3E">
+
+  <!-- Einzige externe Bibliothek: Leaflet 1.9.4 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    /* =====================================================================
+       PIXEL NATIVE (MATERIAL YOU) DESIGN-TOKENS (LIGHT & DARK MODE)
+       Keine harten Rahmen – Hierarchie entsteht durch weiche Tonal-Flächen
+       ===================================================================== */
+    :root {
+      --bg: #f2f6fa;
+      --surface: #ffffff;
+      --surface-tonal: #e7eff6;
+      --surface-tonal-strong: #dbe7f2;
+      --surface-subtle: #f5f9fc;
+      --glass: rgba(255, 255, 255, 0.86);
+      --divider: rgba(25, 32, 38, 0.08);
+
+      --text: #192026;
+      --text-muted: #586776;
+      --primary: #255c7d;
+      --primary-hover: #1d4a66;
+      --on-primary: #ffffff;
+      --primary-container: #d0e5f4;
+      --on-primary-container: #0f334a;
+
+      /* Weiche Material-You-Statusflächen */
+      --ok-bg: #e3f2e8;
+      --ok-text: #1f5334;
+      --warn-bg: #f9f1d8;
+      --warn-text: #654e12;
+      --orange-bg: #fae9dc;
+      --orange-text: #733b17;
+      --danger-bg: #f9e2e2;
+      --danger-text: #7a2424;
+
+      --bar-bg: #d9e4ee;
+      --shadow-soft: 0 2px 10px rgba(25, 32, 38, 0.05);
+      --shadow-float: 0 4px 16px rgba(15, 23, 42, 0.14);
+      --radius-card: 26px;
+      --radius-tile: 18px;
+      --radius-pill: 999px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111519;
+        --surface: #1b222a;
+        --surface-tonal: #232d38;
+        --surface-tonal-strong: #2c3846;
+        --surface-subtle: #161c23;
+        --glass: rgba(20, 26, 33, 0.84);
+        --divider: rgba(227, 232, 238, 0.08);
+
+        --text: #e3e8ee;
+        --text-muted: #94a3b4;
+        --primary: #a7cfe6;
+        --primary-hover: #beddf0;
+        --on-primary: #0e202c;
+        --primary-container: #203b4f;
+        --on-primary-container: #d3e9f7;
+
+        --ok-bg: #172b20;
+        --ok-text: #9bd6b2;
+        --warn-bg: #2e2615;
+        --warn-text: #e8d089;
+        --orange-bg: #312016;
+        --orange-text: #ebb58d;
+        --danger-bg: #31191a;
+        --danger-text: #eba2a2;
+
+        --bar-bg: #2a3542;
+        --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.22);
+        --shadow-float: 0 6px 20px rgba(0, 0, 0, 0.42);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .svg-icon {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       LUFTIGER PIXEL HEADER (STICKY, RAHMENLOS)
+       ===================================================================== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 10px 14px;
+      padding-top: max(10px, env(safe-area-inset-top));
+    }
+
+    .header-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-meta {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Runde Material-You-Buttons */
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: var(--surface-tonal);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.16s, transform 0.12s;
+    }
+    .icon-btn:hover { background: var(--surface-tonal-strong); }
+    .icon-btn:active { transform: scale(0.94); }
+
+    .icon-btn.primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .icon-btn.primary:hover { background: var(--primary-hover); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: var(--surface-tonal);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.16s, transform 0.12s;
+    }
+    .btn:hover { background: var(--surface-tonal-strong); }
+    .btn:active { transform: scale(0.97); }
+    .btn-sm { min-height: 34px; padding: 0 13px; font-size: 0.77rem; }
+    .btn-primary { background: var(--primary); color: var(--on-primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-row-link {
+      width: 100%;
+      justify-content: space-between;
+      border-radius: var(--radius-tile);
+      padding: 12px 15px;
+      min-height: 48px;
+      text-align: left;
+      font-weight: 500;
+    }
+
+    .spin { animation: spin 0.85s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* =====================================================================
+       HAUPTCONTAINER & RAHMENLOSE KARTEN
+       ===================================================================== */
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 4px 12px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 18px;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 0.94rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .section-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Status / IPMA Warnbanner */
+    .status-banner {
+      border-radius: 20px;
+      padding: 11px 16px;
+      font-size: 0.83rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .status-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .status-yellow { background: var(--warn-bg); color: var(--warn-text); }
+    .status-orange { background: var(--orange-bg); color: var(--orange-text); }
+    .status-red { background: var(--danger-bg); color: var(--danger-text); }
+    .status-neutral { background: var(--surface); color: var(--text-muted); box-shadow: var(--shadow-soft); }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-lead {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+
+    .status-pill-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: rgba(128, 128, 128, 0.14);
+      color: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .ipma-item {
+      padding-top: 8px;
+      border-top: 1px solid rgba(128, 128, 128, 0.18);
+    }
+    .ipma-item:first-of-type { border-top: none; padding-top: 0; }
+
+    /* =====================================================================
+       GIS-KARTE MIT SCHWEBENDEN GLAS-PILLS (PIXEL NATIVE)
+       ===================================================================== */
+    .gis-card {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .map-wrapper {
+      position: relative;
+      width: 100%;
+      height: 50vh;
+      min-height: 340px;
+      max-height: 520px;
+      background: var(--surface-tonal);
+      transition: height 0.22s ease;
+    }
+    .map-wrapper.fullscreen {
+      height: 80vh;
+      max-height: none;
+    }
+
+    #gisMap {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Schwebende Top-Right Werkzeug-Pills in der Karte */
+    .map-fab-group {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .map-fab-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .glass-pill-btn {
+      height: 38px;
+      padding: 0 13px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: var(--glass);
+      color: var(--text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-float);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.15s;
+    }
+    .glass-pill-btn:active { transform: scale(0.95); }
+    .glass-pill-btn.icon-only { width: 38px; padding: 0; }
+    .glass-pill-btn.active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    /* Schwebende Layer-Leiste am unteren Kartenrand */
+    .floating-layer-bar {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-pill);
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--shadow-float);
+    }
+
+    .float-layer-btn {
+      flex: 1;
+      min-height: 34px;
+      padding: 0 8px;
+      border: none;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.16s, color 0.16s;
+    }
+    .float-layer-btn.active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    @media (max-width: 380px) {
+      .float-layer-btn svg { display: none; }
+    }
+
+    /* Einklappbares GIS-Layer- & WMS-Panel */
+    .gis-drawer {
+      display: none;
+      padding: 16px 18px;
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--divider);
+      font-size: 0.83rem;
+    }
+    .gis-drawer.open { display: block; }
+
+    .drawer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 560px) {
+      .drawer-grid { grid-template-columns: 1fr; }
+    }
+
+    .drawer-group-title {
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 34px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-row input[type="checkbox"],
+    .check-row input[type="radio"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      margin: 0;
+    }
+
+    .wms-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--divider);
+    }
+
+    .wms-inputs {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      border: none;
+      background: var(--surface-tonal);
+      color: var(--text);
+      font-size: 0.82rem;
+      outline: none;
+    }
+    .text-input:focus {
+      box-shadow: 0 0 0 2px var(--primary);
+    }
+
+    /* GIS-Steuerung unter der Karte */
+    .gis-controls {
+      padding: 14px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .slider-val {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .time-bar-flex {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      height: 24px;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .legend-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 12px 14px;
+      border-radius: var(--radius-tile);
+      background: var(--surface-tonal);
+      font-size: 0.75rem;
+    }
+
+    .legend-gradient {
+      height: 8px;
+      border-radius: var(--radius-pill);
+      width: 100%;
+    }
+
+    .legend-ticks {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.7rem;
+    }
+
+    .legend-sub-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sub-pill {
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sub-pill.active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    /* Schwebende runde Spot-Pills auf der Karte */
+    .spot-map-badge {
+      background: var(--glass);
+      color: var(--text);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-radius: var(--radius-pill);
+      padding: 2px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.24);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transform: translate(-50%, -50%);
+      font-variant-numeric: tabular-nums;
+    }
+    .spot-map-badge .badge-name {
+      font-weight: 500;
+      font-size: 9.5px;
+      opacity: 0.78;
+    }
+    .spot-map-badge.chill-accent {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .spot-map-badge.active {
+      background: var(--primary);
+      color: var(--on-primary);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.36);
+      z-index: 900 !important;
+    }
+    .spot-map-badge.active .badge-name {
+      opacity: 0.88;
+    }
+
+    /* Leaflet Popups & Zoom-Controls im Material-You-Look */
+    .leaflet-control-zoom {
+      border: none !important;
+      box-shadow: var(--shadow-float) !important;
+      border-radius: 16px !important;
+      overflow: hidden;
+      margin-top: 12px !important;
+      margin-left: 12px !important;
+    }
+    .leaflet-control-zoom a {
+      background: var(--glass) !important;
+      color: var(--text) !important;
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--divider) !important;
+      width: 36px !important;
+      height: 36px !important;
+      line-height: 36px !important;
+    }
+    .leaflet-control-zoom a:last-child { border-bottom: none !important; }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: var(--surface) !important;
+      color: var(--text) !important;
+      border: none !important;
+      border-radius: 20px !important;
+      box-shadow: var(--shadow-float) !important;
+    }
+    .leaflet-popup-content {
+      margin: 13px 15px !important;
+      font-family: inherit !important;
+      font-size: 0.82rem !important;
+      line-height: 1.5 !important;
+    }
+
+    /* =====================================================================
+       INSEL-ÜBERSICHT (18 SPOTS & REGIONEN-PILLS)
+       ===================================================================== */
+    .region-filters {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .region-filters::-webkit-scrollbar { display: none; }
+
+    .filter-pill {
+      flex: 0 0 auto;
+      min-height: 34px;
+      padding: 0 13px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: var(--surface-tonal);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .filter-pill.active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+      gap: 9px;
+    }
+
+    .spot-chip {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 12px 13px;
+      min-height: 88px;
+      border-radius: 20px;
+      border: none;
+      background: var(--surface-tonal);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.16s, transform 0.12s;
+    }
+    .spot-chip:hover { background: var(--surface-tonal-strong); }
+    .spot-chip:active { transform: scale(0.98); }
+    .spot-chip.active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .spot-chip-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .spot-chip-elev {
+      font-size: 0.71rem;
+      opacity: 0.72;
+    }
+    .spot-chip-temps {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 3px;
+    }
+    .spot-chip-temp {
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .spot-chip-feel {
+      font-size: 0.73rem;
+      opacity: 0.82;
+    }
+    .spot-chip-meta {
+      font-size: 0.7rem;
+      opacity: 0.78;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 1px;
+    }
+    .meta-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    /* =====================================================================
+       DETAILANSICHT (PIXEL HERO, TONAL-KACHELN, MODELLE)
+       ===================================================================== */
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .hero-eyebrow {
+      font-size: 0.77rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    .hero-title {
+      margin: 2px 0 0;
+      font-size: 1.32rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .hero-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-tonal);
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .hero-temp-row {
+      margin: 18px 0 16px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hero-temp-left {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hero-temp-big {
+      font-size: 3.3rem;
+      font-weight: 400;
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+
+    .hero-feel-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .hero-feel-val {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .hero-feel-sub {
+      font-size: 0.77rem;
+      color: var(--text-muted);
+    }
+
+    .delta-pill {
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-tonal);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .delta-pill.cold {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .chill-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: var(--radius-tile);
+      background: var(--orange-bg);
+      color: var(--orange-text);
+      font-size: 0.81rem;
+      margin-bottom: 14px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+    @media (min-width: 560px) {
+      .metrics-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .metric-tile {
+      background: var(--surface-tonal);
+      border-radius: var(--radius-tile);
+      padding: 12px 13px;
+    }
+    .metric-label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .metric-val {
+      font-size: 1.04rem;
+      font-weight: 600;
+      margin-top: 5px;
+      letter-spacing: -0.01em;
+    }
+    .metric-unit {
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    /* Wolkenhöhen */
+    .cloud-list { display: flex; flex-direction: column; gap: 12px; }
+    .cloud-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 5px;
+    }
+    .bar-track {
+      height: 8px;
+      background: var(--bar-bg);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: var(--radius-pill);
+      transition: width 0.3s ease;
+    }
+    .cloud-hint {
+      margin-top: 13px;
+      padding: 11px 14px;
+      border-radius: var(--radius-tile);
+      font-size: 0.8rem;
+      background: var(--surface-tonal);
+      color: var(--text);
+    }
+
+    /* 3-Modell-Vergleich & Ampel */
+    .ampel-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+    .ampel-green { background: var(--ok-bg); color: var(--ok-text); }
+    .ampel-yellow { background: var(--warn-bg); color: var(--warn-text); }
+    .ampel-red { background: var(--danger-bg); color: var(--danger-text); }
+
+    .ampel-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .ampel-reason {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table.model-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.81rem;
+    }
+    table.model-table th, table.model-table td {
+      padding: 9px 6px;
+      border-bottom: 1px solid var(--divider);
+      text-align: right;
+      white-space: nowrap;
+    }
+    table.model-table tr:last-child td { border-bottom: none; }
+    table.model-table th:first-child, table.model-table td:first-child {
+      text-align: left;
+      font-weight: 600;
+    }
+    table.model-table th {
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    /* Modell-Tabs & 48h Strip */
+    .model-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      padding: 4px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-tonal);
+    }
+    .model-tab {
+      flex: 1;
+      min-height: 36px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .model-tab.active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .model-tab:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .hourly-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .hourly-strip::-webkit-scrollbar { display: none; }
+
+    .hour-card {
+      flex: 0 0 80px;
+      background: var(--surface-tonal);
+      border-radius: var(--radius-tile);
+      padding: 10px 7px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+    }
+    .hour-day { font-size: 0.66rem; color: var(--text-muted); }
+    .hour-time { font-weight: 600; font-size: 0.78rem; }
+    .hour-icon { color: var(--primary); margin: 2px 0; }
+    .hour-temp { font-size: 0.96rem; font-weight: 600; }
+    .hour-sub {
+      color: var(--text-muted);
+      font-size: 0.68rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    /* 7-Tage Liste */
+    .daily-list { display: flex; flex-direction: column; gap: 7px; }
+    .day-row {
+      display: grid;
+      grid-template-columns: 1.25fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      background: var(--surface-tonal);
+      border-radius: var(--radius-tile);
+      font-size: 0.82rem;
+    }
+    .day-name { font-weight: 600; }
+    .day-desc { font-size: 0.74rem; color: var(--text-muted); }
+    .day-icon { color: var(--primary); display: flex; align-items: center; }
+    .day-right { text-align: right; }
+    .day-temps { font-weight: 600; font-size: 0.92rem; }
+    .day-meta {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    /* PR-Routen & Links */
+    .badge-list { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+    .pr-badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-size: 0.77rem;
+      font-weight: 600;
+    }
+    .link-stack { display: flex; flex-direction: column; gap: 8px; }
+    .link-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 440px) { .link-row { grid-template-columns: 1fr; } }
+
+    .muted { color: var(--text-muted); font-size: 0.8rem; }
+    .loading-box { text-align: center; padding: 24px 12px; color: var(--text-muted); font-size: 0.85rem; }
+
+    footer {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 4px 18px 36px;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      line-height: 1.65;
+    }
+    footer a { color: var(--primary); text-decoration: none; font-weight: 500; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <!-- Luftiger Pixel-Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-title">Madeira Wetter &amp; GIS</div>
+        <div class="brand-meta tabular" id="lastUpdated">Lade Live-Daten …</div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" id="btnGps" title="Mein GPS-Standort" aria-label="Mein GPS-Standort">
+          <svg class="svg-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+            <circle cx="12" cy="12" r="7"></circle>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn primary" id="btnRefresh" title="Daten aktualisieren" aria-label="Daten aktualisieren">
+          <svg id="refreshIcon" class="svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <polyline points="21 3 21 9 15 9"></polyline>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- GPS-Hinweis (bei Bedarf) -->
+    <div id="gpsMessage" class="status-banner status-neutral" style="display:none;"></div>
+
+    <!-- IPMA Amtliche Warnungen -->
+    <section id="ipmaBanner" class="status-banner status-neutral" aria-live="polite">
+      <div class="status-row"><span>Prüfe amtliche IPMA-Warnungen für Madeira …</span></div>
+    </section>
+
+    <!-- ===============================================================
+         INTERAKTIVE GIS-ÜBERSICHTSKARTE (PIXEL NATIVE)
+         =============================================================== -->
+    <section class="card gis-card">
+      <!-- Einklappbares Layer- & WMS-Menü -->
+      <div class="gis-drawer" id="gisDrawer">
+        <div class="drawer-grid">
+          <div>
+            <div class="drawer-group-title">Grundkarte (Basemap)</div>
+            <label class="check-row"><input type="radio" name="basemap" value="topo" checked> Topo (OpenTopoMap, Höhenlinien)</label>
+            <label class="check-row"><input type="radio" name="basemap" value="osm"> Straßen (OpenStreetMap)</label>
+            <label class="check-row"><input type="radio" name="basemap" value="sat"> Satellit (Esri Imagery)</label>
+          </div>
+          <div>
+            <div class="drawer-group-title">GIS-Overlays</div>
+            <label class="check-row"><input type="checkbox" id="chkSpots" checked> Spot-Werte-Badges (18 Orte)</label>
+            <label class="check-row"><input type="checkbox" id="chkWind" checked> Windvektoren (Strömung)</label>
+            <label class="check-row"><input type="checkbox" id="chkRadar"> RainViewer Regenradar (Live)</label>
+            <div id="radarStatus" class="muted" style="font-size:0.72rem;margin-top:2px;">Radar standardmäßig aus (maxNativeZoom 6)</div>
+          </div>
+        </div>
+
+        <!-- Pro-Feature: Eigener WMS-Layer -->
+        <div class="wms-box">
+          <div class="drawer-group-title">Eigener WMS-Layer (Bauing. / Geoportal)</div>
+          <div class="muted" style="font-size:0.73rem;">
+            Beliebige CORS-fähige WMS-Dienste einbinden (z. B. Höhenmodelle, Orthofotos, Kataster).
+          </div>
+          <div class="wms-inputs">
+            <input type="url" id="wmsUrl" class="text-input" placeholder="WMS-URL (z. B. https://ows.mundialis.de/services/service?)">
+            <input type="text" id="wmsLayers" class="text-input" placeholder="Layer-Name (z. B. SRTM30-Hillshade)">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px;">
+              <button type="button" class="btn btn-sm btn-primary" id="btnWmsToggle">WMS aktivieren</button>
+              <button type="button" class="btn btn-sm" id="btnWmsPreset">Beispiel: SRTM-Relief</button>
+              <span id="wmsStatus" class="muted" style="font-size:0.74rem;">Inaktiv</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Leaflet Karten-Container mit schwebenden Glas-Pills -->
+      <div class="map-wrapper" id="mapWrapper">
+        <div id="gisMap"></div>
+
+        <!-- Schwebende Werkzeuge oben rechts -->
+        <div class="map-fab-group" id="mapFabGroup">
+          <button type="button" class="glass-pill-btn" id="btnToggleDrawer" aria-label="Layer und WMS öffnen">
+            <svg class="svg-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+              <polyline points="2 17 12 22 22 17"></polyline>
+              <polyline points="2 12 12 17 22 12"></polyline>
+            </svg>
+            <span>Layer &amp; WMS</span>
+          </button>
+          <div class="map-fab-row">
+            <button type="button" class="glass-pill-btn icon-only" id="btnCenter" title="Auf Madeira zentrieren" aria-label="Auf Madeira zentrieren">
+              <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M12 2v4m0 12v4M2 12h4m12 0h4"></path>
+              </svg>
+            </button>
+            <button type="button" class="glass-pill-btn icon-only" id="btnFullscreen" title="Vollbild umschalten" aria-label="Vollbild umschalten">
+              <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <polyline points="9 21 3 21 3 15"></polyline>
+                <line x1="21" y1="3" x2="14" y2="10"></line>
+                <line x1="3" y1="21" x2="10" y2="14"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Schwebende Parameter-Leiste unten in der Karte -->
+        <div class="floating-layer-bar" id="layerPills" role="tablist" aria-label="Wetter-Parameter">
+          <button type="button" class="float-layer-btn active" data-layer="temp">
+            <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+            <span>Temp</span>
+          </button>
+          <button type="button" class="float-layer-btn" data-layer="rain">
+            <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            <span>Regen</span>
+          </button>
+          <button type="button" class="float-layer-btn" data-layer="wind">
+            <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>
+            <span>Wind</span>
+          </button>
+          <button type="button" class="float-layer-btn" data-layer="cloud">
+            <svg class="svg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            <span>Nebel</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Zeitverlauf, Deckkraft & Farblegende -->
+      <div class="gis-controls">
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Prognose-Zeit (Madeira) · Tippen auf Karte = Punkt-Abfrage</span>
+            <span class="slider-val tabular" id="timeSliderLabel">Jetzt (Live)</span>
+          </div>
+          <div class="time-bar-flex">
+            <button type="button" class="btn btn-sm" id="btnPlay" aria-label="Zeitverlauf abspielen">Play</button>
+            <input type="range" id="timeSlider" min="0" max="47" step="1" value="0" aria-label="Prognose-Zeitpunkt">
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Layer-Deckkraft</span>
+            <span class="slider-val tabular" id="opacityLabel">42 %</span>
+          </div>
+          <input type="range" id="opacitySlider" min="0" max="85" step="1" value="42" aria-label="Layer-Deckkraft">
+        </div>
+
+        <div id="legendBox" class="legend-bar-wrap"></div>
+      </div>
+    </section>
+
+    <!-- Kompakte Insel-Übersicht (18 feste Spots mit Regionen-Filter) -->
+    <section class="card">
+      <div class="section-head">
+        <h2 class="section-title">Insel-Übersicht (18 Spots)</h2>
+        <span class="section-sub">Tippen für Details</span>
+      </div>
+      <div class="region-filters" id="regionFilters" role="tablist" aria-label="Regionen-Filter">
+        <button type="button" class="filter-pill active" data-region="all">Alle (18)</button>
+        <button type="button" class="filter-pill" data-region="sw">Süd &amp; West (6)</button>
+        <button type="button" class="filter-pill" data-region="no">Nord &amp; Ost (6)</button>
+        <button type="button" class="filter-pill" data-region="mountains">Berge &amp; Levadas (6)</button>
+      </div>
+      <div id="overviewGrid" class="overview-grid">
+        <div class="loading-box">Lade Madeira-Spots …</div>
+      </div>
+    </section>
+
+    <!-- Detailansicht + 3-Modell-Vergleich -->
+    <section id="detailContainer" aria-live="polite">
+      <div class="card loading-box">Lade 3-Modell-Prognose (ECMWF, DWD ICON, GFS) …</div>
+    </section>
+
+    <!-- PR-Wanderwege Status & Buchung -->
+    <section class="card">
+      <div class="section-head">
+        <h2 class="section-title">PR-Wanderwege: Status &amp; Buchung</h2>
+      </div>
+      <p class="muted" style="margin-top:-6px;margin-bottom:12px;">
+        Offizielle Quellen für tagesaktuelle Sperrungen (Offen/Geschlossen) und Zeitfenster-Reservierungen:
+      </p>
+      <div class="link-stack">
+        <a class="btn btn-row-link" href="https://ifcn.madeira.gov.pt/en/atividades-de-natureza/percursos-pedestres-recomendados/percursos-pedestres-recomendados.html" target="_blank" rel="noopener noreferrer">
+          <span>IFCN Offizielle Wegeliste (Offen / Gesperrt)</span>
+          <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+        </a>
+        <a class="btn btn-row-link" href="https://visitmadeira.com/de/ausfluege/naturliebhaber/wanderungen-und-routenliste/" target="_blank" rel="noopener noreferrer">
+          <span>Visit Madeira Routenstatus (Deutsch)</span>
+          <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+        </a>
+        <a class="btn btn-row-link" href="https://simplifica.madeira.gov.pt/" target="_blank" rel="noopener noreferrer">
+          <span>SIMplifica Buchungsportal (Zeitfenster &amp; Gebühr)</span>
+          <svg class="svg-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <strong>Quellen &amp; Lizenzen (Rein private Nutzung, 0 €, keine Cookies/Tracker):</strong><br>
+    Wetterdaten: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (CC BY 4.0) – Modelle ECMWF, DWD ICON, GFS.<br>
+    Amtliche Warnungen: <a href="https://www.ipma.pt/" target="_blank" rel="noopener noreferrer">IPMA Open Data</a> · Wanderwege: <a href="https://ifcn.madeira.gov.pt/" target="_blank" rel="noopener noreferrer">IFCN Madeira</a>.<br>
+    Karten &amp; Radar: <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a>, <a href="https://opentopomap.org/" target="_blank" rel="noopener noreferrer">OpenTopoMap</a> (CC-BY-SA), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>, Esri World Imagery, <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a>.<br>
+    Alle Uhrzeiten strikt in Madeira-Ortszeit (Atlantic/Madeira).
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================================
+         1. EINHEITLICHE VEKTOR-ICONS (KEINE BUNTE EMOJI-ÜBERLADUNG)
+         ===================================================================== */
+      const UI_ICONS = {
+        wind: (s = 14) => `<svg class="svg-icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>`,
+        drop: (s = 14) => `<svg class="svg-icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
+        cloud: (s = 14) => `<svg class="svg-icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+        compass: (s = 14) => `<svg class="svg-icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
+        check: (s = 16) => `<svg class="svg-icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+        alert: (s = 16) => `<svg class="svg-icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+        ext: (s = 14) => `<svg class="svg-icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`,
+        shield: (s = 17) => `<svg class="svg-icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`
+      };
+
+      function weatherSvg(kind, size = 20) {
+        const p = `class="svg-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"`;
+        if (kind === "sun") {
+          return `<svg ${p}><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+        }
+        if (kind === "partly") {
+          return `<svg ${p}><path d="M12 2v2m4.93 2.93l1.41-1.41M20 12h2"/><path d="M16 12a4 4 0 0 0-7.5-1.9"/><path d="M17.5 19H9a5 5 0 1 1 4.7-6.7h3.8a3.5 3.5 0 0 1 0 6.7Z"/></svg>`;
+        }
+        if (kind === "fog") {
+          return `<svg ${p}><path d="M4 14h16M4 18h12M6 10h12"/><path d="M7 10a4 4 0 0 1 7.6-1.7A3 3 0 0 1 18 10"/></svg>`;
+        }
+        if (kind === "rain") {
+          return `<svg ${p}><path d="M16.5 15H8a4.5 4.5 0 1 1 4.3-6h4.2a3 3 0 0 1 0 6Z"/><path d="M8 19l-1 2m5-2l-1 2m5-2l-1 2"/></svg>`;
+        }
+        if (kind === "storm") {
+          return `<svg ${p}><path d="M16.5 15H8a4.5 4.5 0 1 1 4.3-6h4.2a3 3 0 0 1 0 6Z"/><polyline points="13 15 10 19 13 19 11 23"/></svg>`;
+        }
+        return `<svg ${p}><path d="M17.5 19H9a6 6 0 1 1 5.7-8h2.8a4 4 0 1 1 0 8Z"/></svg>`;
+      }
+
+      /* =====================================================================
+         2. KONFIGURATION: 18 Feste Spots + 5x7 GIS-Raster (35 Punkte)
+         ===================================================================== */
+      const SPOTS = [
+        { id: "funchal", name: "Funchal", fullName: "Funchal (Zentrum / Basis)", lat: 32.6496, lon: -16.9087, elevation: 25, region: "Südküste", filterGroup: "sw", isMountain: false, prRoutes: [] },
+        { id: "camara", name: "C. de Lobos", fullName: "Câmara de Lobos", lat: 32.6490, lon: -16.9765, elevation: 35, region: "Südküste / Fischerort", filterGroup: "sw", isMountain: false, prRoutes: [] },
+        { id: "pontadosol", name: "Ponta do Sol", fullName: "Ponta do Sol", lat: 32.6805, lon: -17.1045, elevation: 30, region: "Südwestküste", filterGroup: "sw", isMountain: false, prRoutes: [] },
+        { id: "calheta", name: "Calheta", fullName: "Calheta (Strand & Marina)", lat: 32.7190, lon: -17.1755, elevation: 20, region: "Südwestküste", filterGroup: "sw", isMountain: false, prRoutes: [] },
+        { id: "jardim", name: "Jardim do Mar", fullName: "Jardim do Mar", lat: 32.7385, lon: -17.2108, elevation: 25, region: "Westküste", filterGroup: "sw", isMountain: false, prRoutes: [] },
+        { id: "pargo", name: "P. do Pargo", fullName: "Ponta do Pargo (Leuchtturm)", lat: 32.8138, lon: -17.2625, elevation: 310, region: "Westkap", filterGroup: "sw", isMountain: false, prRoutes: [] },
+        { id: "portomoniz", name: "Porto Moniz", fullName: "Porto Moniz (Lavapools)", lat: 32.8669, lon: -17.1667, elevation: 25, region: "Nordwestküste", filterGroup: "no", isMountain: false, prRoutes: [] },
+        { id: "seixal", name: "Seixal", fullName: "Seixal (Schwarzer Strand)", lat: 32.8250, lon: -17.1080, elevation: 30, region: "Nordküste", filterGroup: "no", isMountain: false, prRoutes: [] },
+        { id: "saovicente", name: "São Vicente", fullName: "São Vicente", lat: 32.7966, lon: -17.0432, elevation: 40, region: "Nordküste / Tal", filterGroup: "no", isMountain: false, prRoutes: [] },
+        { id: "santana", name: "Santana", fullName: "Santana", lat: 32.8050, lon: -16.8825, elevation: 420, region: "Nordostküste", filterGroup: "no", isMountain: false, prRoutes: [] },
+        { id: "machico", name: "Machico", fullName: "Machico (Sandstrand)", lat: 32.7186, lon: -16.7661, elevation: 20, region: "Ostküste", filterGroup: "no", isMountain: false, prRoutes: [] },
+        { id: "saolourenco", name: "São Lourenço", fullName: "Ponta de São Lourenço", lat: 32.7436, lon: -16.7005, elevation: 110, region: "Ostkap / Halbinsel", filterGroup: "no", isMountain: false, prRoutes: ["PR 8 – Vereda da Ponta de São Lourenço"] },
+        { id: "fanal", name: "Fanal", fullName: "Fanal (Lorbeerwald)", lat: 32.8087, lon: -17.1415, elevation: 1150, region: "West-Hochebene", filterGroup: "mountains", isMountain: true, prRoutes: ["PR 13 – Vereda do Fanal"] },
+        { id: "rabacal", name: "Rabaçal", fullName: "Rabaçal / 25 Fontes", lat: 32.7623, lon: -17.1338, elevation: 1050, region: "Hochebene / Levadas", filterGroup: "mountains", isMountain: true, prRoutes: ["PR 6 – 25 Fontes", "PR 6.1 – Levada do Risco"] },
+        { id: "queimadas", name: "Queimadas", fullName: "Queimadas / Caldeirão Verde", lat: 32.7836, lon: -16.9061, elevation: 890, region: "Lorbeerwald / Nordost", filterGroup: "mountains", isMountain: true, prRoutes: ["PR 9 – Caldeirão Verde"] },
+        { id: "ribeirofrio", name: "Ribeiro Frio", fullName: "Ribeiro Frio / Balcões", lat: 32.7347, lon: -16.8861, elevation: 860, region: "Zentrales Nordtal", filterGroup: "mountains", isMountain: true, prRoutes: ["PR 11 – Vereda dos Balcões"] },
+        { id: "areeiro", name: "Areeiro", fullName: "Pico do Areeiro", lat: 32.7356, lon: -16.9288, elevation: 1818, region: "Gipfel / Königstour", filterGroup: "mountains", isMountain: true, prRoutes: ["PR 1 – Vereda do Areeiro"] },
+        { id: "ruivo", name: "Pico Ruivo", fullName: "Pico Ruivo / Achada do Teixeira", lat: 32.7589, lon: -16.9422, elevation: 1862, region: "Höchster Gipfel", filterGroup: "mountains", isMountain: true, prRoutes: ["PR 1.2 – Vereda do Pico Ruivo"] }
+      ];
+
+      /* Regelmäßiges 5x7 GIS-Raster (35 Punkte) über Madeira */
+      const GRID_POINTS = [];
+      const GRID_ROWS = 5;
+      const GRID_COLS = 7;
+      const LAT_MIN = 32.62, LAT_MAX = 32.88;
+      const LON_MIN = -17.27, LON_MAX = -16.65;
+      for (let r = 0; r < GRID_ROWS; r++) {
+        const lat = LAT_MIN + (r / (GRID_ROWS - 1)) * (LAT_MAX - LAT_MIN);
+        for (let c = 0; c < GRID_COLS; c++) {
+          const lon = LON_MIN + (c / (GRID_COLS - 1)) * (LON_MAX - LON_MIN);
+          GRID_POINTS.push({ lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) });
+        }
+      }
+
+      const MAP_BOUNDS = [[32.60, -17.30], [32.90, -16.62]];
+      const CANVAS_W = 240;
+      const CANVAS_H = 120;
+
+      const MODELS = [
+        { key: "icon_seamless", label: "DWD ICON" },
+        { key: "ecmwf_ifs025", label: "ECMWF" },
+        { key: "gfs_seamless", label: "GFS" }
+      ];
+
+      const IPMA_REGIONS = {
+        MCS: "Madeira Südküste",
+        MCN: "Madeira Nordküste",
+        MRM: "Madeira Bergregionen"
+      };
+
+      const WMO_MAP = {
+        0: { kind: "sun", text: "Klar" }, 1: { kind: "partly", text: "Überwiegend klar" },
+        2: { kind: "partly", text: "Teilweise bewölkt" }, 3: { kind: "cloud", text: "Bedeckt" },
+        45: { kind: "fog", text: "Nebel" }, 48: { kind: "fog", text: "Reifnebel" },
+        51: { kind: "rain", text: "Leichter Niesel" }, 53: { kind: "rain", text: "Mäßiger Niesel" },
+        55: { kind: "rain", text: "Starker Niesel" }, 61: { kind: "rain", text: "Leichter Regen" },
+        63: { kind: "rain", text: "Mäßiger Regen" }, 65: { kind: "rain", text: "Starker Regen" },
+        80: { kind: "rain", text: "Leichte Schauer" }, 81: { kind: "rain", text: "Mäßige Schauer" },
+        82: { kind: "storm", text: "Starke Schauer" }, 95: { kind: "storm", text: "Gewitter" },
+        96: { kind: "storm", text: "Gewitter / Hagel" }, 99: { kind: "storm", text: "Starkes Gewitter" }
+      };
+
+      /* =====================================================================
+         3. APP-ZUSTAND
+         ===================================================================== */
+      const state = {
+        activeSpot: SPOTS[0],
+        gpsSpot: null,
+        selectedModel: "icon_seamless",
+        activeLayer: "temp",    // temp (kombiniert) | rain | wind | cloud
+        tempSubMode: "temp",    // temp | feel | diff
+        regionFilter: "all",    // all | sw | no | mountains
+        timeIndex: 0,           // 0..47
+        opacity: 0.42,          // Ruhige Standard-Deckkraft 42 %
+        playTimer: null,
+        gridHourly: null,       // Array[35]
+        spotHourly: null,       // Array[18]
+        gridStartIdx: 0,
+        detailCache: {},
+        isLoading: false,
+        // Leaflet
+        map: null,
+        basemaps: {},
+        heatmapOverlay: null,
+        windGroup: null,
+        spotGroup: null,
+        clickMarker: null,
+        radarLayer: null,
+        radarTileUrl: null,
+        wmsLayer: null,
+        wmsActive: false
+      };
+
+      /* =====================================================================
+         4. HILFSFUNKTIONEN
+         ===================================================================== */
+      const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+      const fmtNum = (v, dec = 0, suf = "") => isNum(v) ? v.toFixed(dec).replace(".", ",") + suf : "–";
+      const getWmo = (c) => isNum(c) ? (WMO_MAP[c] || { kind: "cloud", text: "Code " + c }) : { kind: "cloud", text: "Unbekannt" };
+      const escapeHtml = (s) => s == null ? "" : String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+      function getWindDir(deg) {
+        if (!isNum(deg)) return { label: "–", deg: 0, valid: false };
+        const dirs = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
+        return { label: dirs[Math.round(((deg % 360) / 45)) % 8], deg: Math.round(deg), valid: true };
+      }
+
+      function getMadeiraHourPrefix() {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Atlantic/Madeira", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false
+        }).formatToParts(new Date());
+        const m = {};
+        parts.forEach((p) => m[p.type] = p.value);
+        return `${m.year}-${m.month}-${m.day}T${m.hour === "24" ? "00" : m.hour}`;
+      }
+
+      function getMadeiraNowLabel() {
+        return new Intl.DateTimeFormat("de-DE", {
+          timeZone: "Atlantic/Madeira", hour: "2-digit", minute: "2-digit"
+        }).format(new Date()) + " Uhr (Madeira)";
+      }
+
+      function formatDayName(dateStr) {
+        if (!dateStr) return "–";
+        const d = new Date(dateStr + "T12:00:00Z");
+        return Number.isNaN(d.getTime()) ? dateStr : new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }).format(d);
+      }
+
+      function formatIpmaDate(isoStr) {
+        if (!isoStr) return "–";
+        const d = new Date(isoStr);
+        return Number.isNaN(d.getTime()) ? isoStr : new Intl.DateTimeFormat("de-DE", {
+          timeZone: "Atlantic/Madeira", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+        }).format(d);
+      }
+
+      function findStartHourIndex(timeArray) {
+        if (!Array.isArray(timeArray) || !timeArray.length) return 0;
+        const prefix = getMadeiraHourPrefix();
+        const idx = timeArray.findIndex((t) => typeof t === "string" && t.startsWith(prefix));
+        if (idx >= 0) return idx;
+        const nextIdx = timeArray.findIndex((t) => typeof t === "string" && t >= prefix);
+        return nextIdx >= 0 ? nextIdx : 0;
+      }
+
+      /* =====================================================================
+         5. RUHIGE FARBSKALEN & IDW-HEATMAP-RENDERER
+         ===================================================================== */
+      function lerpColor(c1, c2, t) {
+        const cl = Math.max(0, Math.min(1, t));
+        return [
+          Math.round(c1[0] + (c2[0] - c1[0]) * cl),
+          Math.round(c1[1] + (c2[1] - c1[1]) * cl),
+          Math.round(c1[2] + (c2[2] - c1[2]) * cl),
+          Math.round(c1[3] + (c2[3] - c1[3]) * cl)
+        ];
+      }
+
+      function sampleRamp(stops, val) {
+        if (val <= stops[0].v) return stops[0].c;
+        for (let i = 0; i < stops.length - 1; i++) {
+          if (val <= stops[i + 1].v) {
+            const t = (val - stops[i].v) / (stops[i + 1].v - stops[i].v);
+            return lerpColor(stops[i].c, stops[i + 1].c, t);
+          }
+        }
+        return stops[stops.length - 1].c;
+      }
+
+      const TEMP_STOPS = [
+        { v: 4,  c: [88, 134, 173, 255] },
+        { v: 9,  c: [91, 158, 166, 255] },
+        { v: 14, c: [148, 189, 154, 255] },
+        { v: 19, c: [224, 198, 130, 255] },
+        { v: 23, c: [219, 151, 114, 255] },
+        { v: 27, c: [199, 114, 101, 255] }
+      ];
+      const TEMP_GRAD = "linear-gradient(90deg, #5886ad, #5b9ea6, #94bd9a, #e0c682, #db9772, #c77265)";
+
+      const DIFF_STOPS = [
+        { v: -7, c: [59, 98, 148, 255] },
+        { v: -4, c: [96, 143, 184, 235] },
+        { v: -2, c: [154, 192, 214, 185] },
+        { v: -0.5, c: [209, 223, 226, 70] },
+        { v: 1,  c: [224, 206, 158, 110] }
+      ];
+      const DIFF_GRAD = "linear-gradient(90deg, #3b6294, #608fb8, #9ac0d6, #d1dfe2, #e0ce9e)";
+
+      const LAYER_CONFIG = {
+        temp: {
+          field: "temperature_2m", unit: "°C", label: "Temperatur (Echt)",
+          gradient: TEMP_GRAD,
+          ticks: ["≤4°", "9°", "14°", "19°", "23°", "≥27°"],
+          stops: TEMP_STOPS
+        },
+        feel: {
+          field: "apparent_temperature", unit: "°C", label: "Gefühlt (Windchill)",
+          gradient: TEMP_GRAD,
+          ticks: ["≤4°", "9°", "14°", "19°", "23°", "≥27°"],
+          stops: TEMP_STOPS
+        },
+        diff: {
+          field: "_diff", unit: "°C", label: "Δ Windchill (Gefühlt − Echt)",
+          gradient: DIFF_GRAD,
+          ticks: ["≤−7°", "−4°", "−2°", "0°", "+1°"],
+          stops: DIFF_STOPS
+        },
+        rain: {
+          field: "precipitation", unit: "mm/h", label: "Niederschlag",
+          gradient: "linear-gradient(90deg, rgba(168,208,230,0.08), #a8d0e6, #5c9ead, #3c78a8, #44568c)",
+          ticks: ["0", "0,2", "1,0", "3,0", "8+ mm/h"],
+          stops: [
+            { v: 0.05, c: [168, 208, 230, 0] },
+            { v: 0.2,  c: [168, 208, 230, 190] },
+            { v: 1.0,  c: [92, 158, 173, 225] },
+            { v: 3.0,  c: [60, 120, 168, 245] },
+            { v: 8.0,  c: [68, 86, 140, 255] }
+          ]
+        },
+        wind: {
+          field: "wind_gusts_10m", unit: "km/h", label: "Windböen",
+          gradient: "linear-gradient(90deg, rgba(167,199,189,0.2), #a7c7bd, #d9c98e, #d49a6a, #b8655c)",
+          ticks: ["<15", "25", "40", "55", "75+ km/h"],
+          stops: [
+            { v: 14, c: [167, 199, 189, 30] },
+            { v: 25, c: [167, 199, 189, 185] },
+            { v: 40, c: [217, 201, 142, 220] },
+            { v: 55, c: [212, 154, 106, 240] },
+            { v: 75, c: [184, 101, 92, 255] }
+          ]
+        },
+        cloud: {
+          field: "cloud_cover_low", unit: "%", label: "Tiefe Wolken / Nebel",
+          gradient: "linear-gradient(90deg, rgba(184,199,212,0.08), #b8c7d4, #8fa3b5, #697d91, #4b5d6e)",
+          ticks: ["<15%", "30%", "55%", "80%", "100%"],
+          stops: [
+            { v: 14,  c: [184, 199, 212, 0] },
+            { v: 30,  c: [184, 199, 212, 145] },
+            { v: 55,  c: [143, 163, 181, 190] },
+            { v: 80,  c: [105, 125, 145, 225] },
+            { v: 100, c: [75, 93, 110, 245] }
+          ]
+        }
+      };
+
+      const PIXEL_COUNT = CANVAS_W * CANVAS_H;
+      const MASK_ALPHA = new Float32Array(PIXEL_COUNT);
+      const IDW_WEIGHTS = new Float32Array(PIXEL_COUNT * GRID_POINTS.length);
+
+      function precomputeIdw() {
+        const minLat = MAP_BOUNDS[0][0], maxLat = MAP_BOUNDS[1][0];
+        const minLon = MAP_BOUNDS[0][1], maxLon = MAP_BOUNDS[1][1];
+        const latSpan = maxLat - minLat;
+        const lonSpan = maxLon - minLon;
+        const n = GRID_POINTS.length;
+
+        for (let y = 0; y < CANVAS_H; y++) {
+          const lat = maxLat - (y / (CANVAS_H - 1)) * latSpan;
+          for (let x = 0; x < CANVAS_W; x++) {
+            const lon = minLon + (x / (CANVAS_W - 1)) * lonSpan;
+            const pIdx = y * CANVAS_W + x;
+            let den = 0;
+            let minDistSq = Infinity;
+
+            for (let k = 0; k < n; k++) {
+              const dLat = lat - GRID_POINTS[k].lat;
+              const dLon = (lon - GRID_POINTS[k].lon) * 0.84;
+              const dSq = dLat * dLat + dLon * dLon;
+              if (dSq < minDistSq) minDistSq = dSq;
+              const w = 1 / (dSq + 0.00022);
+              IDW_WEIGHTS[pIdx * n + k] = w;
+              den += w;
+            }
+            for (let k = 0; k < n; k++) {
+              IDW_WEIGHTS[pIdx * n + k] /= den;
+            }
+
+            const minDist = Math.sqrt(minDistSq);
+            if (minDist > 0.068) MASK_ALPHA[pIdx] = 0;
+            else if (minDist > 0.042) MASK_ALPHA[pIdx] = 1 - (minDist - 0.042) / 0.026;
+            else MASK_ALPHA[pIdx] = 1;
+          }
+        }
+      }
+
+      function interpolateAtLatLon(lat, lon, field, tIdx) {
+        if (!state.gridHourly) return null;
+        let num = 0, den = 0;
+        for (let k = 0; k < GRID_POINTS.length; k++) {
+          const h = state.gridHourly[k];
+          const val = h && h[field] ? h[field][tIdx] : null;
+          if (!isNum(val)) continue;
+          const dLat = lat - GRID_POINTS[k].lat;
+          const dLon = (lon - GRID_POINTS[k].lon) * 0.84;
+          const w = 1 / (dLat * dLat + dLon * dLon + 0.00022);
+          num += w * val;
+          den += w;
+        }
+        return den > 0 ? num / den : null;
+      }
+
+      function getActiveVisualConfig() {
+        if (state.activeLayer === "temp") {
+          return LAYER_CONFIG[state.tempSubMode] || LAYER_CONFIG.temp;
+        }
+        return LAYER_CONFIG[state.activeLayer];
+      }
+
+      function renderHeatmapCanvas() {
+        if (!state.map || !state.gridHourly) return;
+
+        const cfg = getActiveVisualConfig();
+        const tIdx = state.gridStartIdx + state.timeIndex;
+        const n = GRID_POINTS.length;
+        const vals = new Float32Array(n);
+        let validCount = 0;
+
+        for (let k = 0; k < n; k++) {
+          const h = state.gridHourly[k];
+          let v = NaN;
+          if (cfg.field === "_diff") {
+            const t = h && h.temperature_2m ? h.temperature_2m[tIdx] : NaN;
+            const f = h && h.apparent_temperature ? h.apparent_temperature[tIdx] : NaN;
+            if (isNum(t) && isNum(f)) v = f - t;
+          } else {
+            v = h && h[cfg.field] ? h[cfg.field][tIdx] : NaN;
+          }
+          if (isNum(v)) { vals[k] = v; validCount++; }
+          else vals[k] = 0;
+        }
+        if (!validCount) return;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = CANVAS_W;
+        canvas.height = CANVAS_H;
+        const ctx = canvas.getContext("2d");
+        const imgData = ctx.createImageData(CANVAS_W, CANVAS_H);
+        const data = imgData.data;
+
+        for (let p = 0; p < PIXEL_COUNT; p++) {
+          const mask = MASK_ALPHA[p];
+          if (mask <= 0) continue;
+
+          let val = 0;
+          const offset = p * n;
+          for (let k = 0; k < n; k++) {
+            val += IDW_WEIGHTS[offset + k] * vals[k];
+          }
+
+          const rgba = sampleRamp(cfg.stops, val);
+          const idx = p * 4;
+          data[idx] = rgba[0];
+          data[idx + 1] = rgba[1];
+          data[idx + 2] = rgba[2];
+          data[idx + 3] = Math.round(rgba[3] * mask);
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+        const dataUrl = canvas.toDataURL("image/png");
+
+        if (state.heatmapOverlay) {
+          state.heatmapOverlay.setUrl(dataUrl);
+          state.heatmapOverlay.setOpacity(state.opacity);
+        } else {
+          state.heatmapOverlay = L.imageOverlay(dataUrl, MAP_BOUNDS, {
+            opacity: state.opacity,
+            interactive: false,
+            zIndex: 250
+          }).addTo(state.map);
+        }
+      }
+
+      /* =====================================================================
+         6. WINDVEKTOREN, SPOT-BADGES & FARBLEGENDE
+         ===================================================================== */
+      function renderWindVectors() {
+        if (!state.windGroup) return;
+        state.windGroup.clearLayers();
+        if (!document.getElementById("chkWind").checked || !state.gridHourly) return;
+
+        const tIdx = state.gridStartIdx + state.timeIndex;
+        for (let i = 0; i < GRID_POINTS.length; i++) {
+          const h = state.gridHourly[i];
+          if (!h) continue;
+          const speed = h.wind_speed_10m ? h.wind_speed_10m[tIdx] : null;
+          const dir = h.wind_direction_10m ? h.wind_direction_10m[tIdx] : null;
+          if (!isNum(speed) || !isNum(dir)) continue;
+
+          const flowDeg = (dir + 180) % 360;
+          const color = speed >= 45 ? "#99454c" : speed >= 25 ? "#8c5a32" : "#2d4c63";
+          const size = speed >= 35 ? 20 : 16;
+
+          const icon = L.divIcon({
+            className: "",
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2],
+            html: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="transform:rotate(${flowDeg}deg);opacity:0.82;">
+              <path d="M12 3 L16 13 L12 10.5 L8 13 Z" fill="${color}" stroke="#ffffff" stroke-width="0.9"/>
+              <line x1="12" y1="10.5" x2="12" y2="21" stroke="${color}" stroke-width="2" stroke-linecap="round"/>
+            </svg>`
+          });
+
+          L.marker([GRID_POINTS[i].lat, GRID_POINTS[i].lon], { icon, interactive: false }).addTo(state.windGroup);
+        }
+      }
+
+      function getSpotBadgeInfo(spotIdx) {
+        const h = state.spotHourly ? state.spotHourly[spotIdx] : null;
+        if (!h) return { text: "…", chill: false };
+        const tIdx = state.gridStartIdx + state.timeIndex;
+
+        if (state.activeLayer === "temp") {
+          const t = h.temperature_2m ? h.temperature_2m[tIdx] : null;
+          const f = h.apparent_temperature ? h.apparent_temperature[tIdx] : null;
+          const chill = isNum(t) && isNum(f) && (f - t <= -3.0);
+          return {
+            text: `${fmtNum(t, 0, "°")} | ${fmtNum(f, 0, "°")}`,
+            chill
+          };
+        }
+
+        const cfg = LAYER_CONFIG[state.activeLayer];
+        const val = h[cfg.field] ? h[cfg.field][tIdx] : null;
+        if (!isNum(val)) return { text: "–", chill: false };
+        if (state.activeLayer === "rain") return { text: fmtNum(val, 1, "mm"), chill: false };
+        if (state.activeLayer === "wind") return { text: fmtNum(val, 0, "km/h"), chill: false };
+        if (state.activeLayer === "cloud") return { text: fmtNum(val, 0, "%"), chill: false };
+        return { text: fmtNum(val, 0, "°"), chill: false };
+      }
+
+      function renderSpotMarkers() {
+        if (!state.spotGroup) return;
+        state.spotGroup.clearLayers();
+        if (!document.getElementById("chkSpots").checked) return;
+
+        const tIdx = state.gridStartIdx + state.timeIndex;
+
+        SPOTS.forEach((spot, idx) => {
+          const isActive = state.activeSpot && state.activeSpot.id === spot.id;
+          const badge = getSpotBadgeInfo(idx);
+          const h = state.spotHourly ? state.spotHourly[idx] : null;
+
+          const icon = L.divIcon({
+            className: "",
+            iconSize: [0, 0],
+            html: `<div class="spot-map-badge ${isActive ? "active" : ""} ${badge.chill ? "chill-accent" : ""}"><span class="badge-name">${escapeHtml(spot.name)}</span><span>${badge.text}</span></div>`
+          });
+
+          const marker = L.marker([spot.lat, spot.lon], { icon }).addTo(state.spotGroup);
+
+          const tRaw = h && h.temperature_2m ? h.temperature_2m[tIdx] : null;
+          const fRaw = h && h.apparent_temperature ? h.apparent_temperature[tIdx] : null;
+          const dRaw = isNum(tRaw) && isNum(fRaw) ? fRaw - tRaw : null;
+          const dStr = isNum(dRaw) ? `${dRaw > 0 ? "+" : ""}${fmtNum(dRaw, 1, " °C")}` : "–";
+
+          const g = h && h.wind_gusts_10m ? fmtNum(h.wind_gusts_10m[tIdx], 0, " km/h") : "–";
+          const r = h && h.precipitation ? fmtNum(h.precipitation[tIdx], 1, " mm") : "–";
+          const c = h && h.cloud_cover_low ? fmtNum(h.cloud_cover_low[tIdx], 0, " %") : "–";
+
+          const popupEl = document.createElement("div");
+          popupEl.className = "tabular";
+          popupEl.innerHTML = `
+            <div style="font-weight:600;font-size:0.9rem;">${escapeHtml(spot.fullName)}</div>
+            <div style="color:var(--text-muted);font-size:0.74rem;margin-bottom:6px;">${spot.elevation} m ü. NN · ${escapeHtml(spot.region)}</div>
+            <div>Echt: <strong>${fmtNum(tRaw, 1, " °C")}</strong> · Gefühlt: <strong>${fmtNum(fRaw, 1, " °C")}</strong></div>
+            <div>Differenz (Δ): <strong>${dStr}</strong>${isNum(dRaw) && dRaw <= -3 ? " (Windchill)" : ""}</div>
+            <div style="color:var(--text-muted);margin-top:2px;">Böen ${g} · Regen ${r} · Nebel ${c}</div>
+            <div style="margin-top:10px;">
+              <button type="button" class="btn btn-sm btn-primary" style="width:100%;">Details &amp; 3 Modelle</button>
+            </div>
+          `;
+          popupEl.querySelector("button").addEventListener("click", () => {
+            selectSpot(spot);
+            state.map.closePopup();
+            document.getElementById("detailContainer").scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+
+          marker.bindPopup(popupEl);
+        });
+
+        if (state.gpsSpot) {
+          const gpsIcon = L.divIcon({
+            className: "",
+            iconSize: [0, 0],
+            html: `<div class="spot-map-badge active">GPS</div>`
+          });
+          L.marker([state.gpsSpot.lat, state.gpsSpot.lon], { icon: gpsIcon })
+            .bindPopup(`<strong>Mein Standort (GPS)</strong><br>${state.gpsSpot.region}`)
+            .addTo(state.spotGroup);
+        }
+      }
+
+      function renderLegend() {
+        const box = document.getElementById("legendBox");
+        if (!box) return;
+        const cfg = getActiveVisualConfig();
+        const subToggleHtml = state.activeLayer === "temp" ? `
+          <div class="legend-sub-toggle" id="tempSubToggle">
+            <span style="font-size:0.71rem;color:var(--text-muted);font-weight:600;margin-right:2px;">Fläche:</span>
+            <button type="button" class="sub-pill ${state.tempSubMode === "temp" ? "active" : ""}" data-sub="temp">Echt</button>
+            <button type="button" class="sub-pill ${state.tempSubMode === "feel" ? "active" : ""}" data-sub="feel">Gefühlt</button>
+            <button type="button" class="sub-pill ${state.tempSubMode === "diff" ? "active" : ""}" data-sub="diff">Δ Unterschied</button>
+          </div>
+        ` : "";
+
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-weight:600;">${cfg.label} (${cfg.unit})</span>
+            <span style="color:var(--text-muted);">Marker: ${state.activeLayer === "temp" ? "Echt | Gefühlt" : "IDW-Heatmap"}</span>
+          </div>
+          ${subToggleHtml}
+          <div class="legend-gradient" style="background:${cfg.gradient};"></div>
+          <div class="legend-ticks tabular">${cfg.ticks.map((t) => `<span>${t}</span>`).join("")}</div>
+        `;
+
+        const subWrap = document.getElementById("tempSubToggle");
+        if (subWrap) {
+          subWrap.addEventListener("click", (e) => {
+            const btn = e.target.closest(".sub-pill");
+            if (!btn) return;
+            state.tempSubMode = btn.getAttribute("data-sub");
+            renderLegend();
+            renderHeatmapCanvas();
+          });
+        }
+      }
+
+      function updateTimeLabel() {
+        const label = document.getElementById("timeSliderLabel");
+        if (state.timeIndex === 0) {
+          label.textContent = "Jetzt (Live)";
+          return;
+        }
+        if (state.gridHourly && state.gridHourly[0] && state.gridHourly[0].time) {
+          const iso = state.gridHourly[0].time[state.gridStartIdx + state.timeIndex];
+          if (iso) {
+            label.textContent = `+${state.timeIndex}h · ${formatDayName(iso.slice(0, 10))} ${iso.slice(11, 16)} Uhr`;
+            return;
+          }
+        }
+        label.textContent = `+${state.timeIndex} Std.`;
+      }
+
+      /* =====================================================================
+         7. RAINVIEWER (maxNativeZoom: 6, Standard AUS) & EIGENER WMS-LAYER
+         ===================================================================== */
+      async function fetchRainViewer() {
+        const statusEl = document.getElementById("radarStatus");
+        try {
+          const res = await fetch("https://api.rainviewer.com/public/weather-maps.json", { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          const past = data && data.radar && Array.isArray(data.radar.past) ? data.radar.past : [];
+          if (!past.length) throw new Error("Keine Radar-Frames");
+          const latest = past[past.length - 1];
+          state.radarTileUrl = `${data.host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`;
+          statusEl.textContent = "Radar bereit (aktivierbar, maxNativeZoom 6)";
+          syncRadarLayer();
+        } catch (e) {
+          state.radarTileUrl = null;
+          statusEl.textContent = "Radar aktuell nicht erreichbar";
+        }
+      }
+
+      function syncRadarLayer() {
+        if (!state.map) return;
+        const wantRadar = document.getElementById("chkRadar").checked && state.timeIndex === 0 && state.radarTileUrl;
+        if (wantRadar) {
+          if (!state.radarLayer) {
+            state.radarLayer = L.tileLayer(state.radarTileUrl, {
+              maxNativeZoom: 6,
+              maxZoom: 17,
+              tileSize: 256,
+              opacity: 0.45,
+              zIndex: 400,
+              attribution: "RainViewer"
+            }).addTo(state.map);
+          }
+        } else if (state.radarLayer) {
+          state.map.removeLayer(state.radarLayer);
+          state.radarLayer = null;
+        }
+      }
+
+      function toggleCustomWms() {
+        const url = document.getElementById("wmsUrl").value.trim();
+        const layers = document.getElementById("wmsLayers").value.trim();
+        const btn = document.getElementById("btnWmsToggle");
+        const status = document.getElementById("wmsStatus");
+
+        if (state.wmsActive && state.wmsLayer) {
+          state.map.removeLayer(state.wmsLayer);
+          state.wmsLayer = null;
+          state.wmsActive = false;
+          btn.textContent = "WMS aktivieren";
+          status.textContent = "Inaktiv";
+          return;
+        }
+
+        if (!url || !layers) {
+          status.textContent = "Bitte WMS-URL & Layer-Name eingeben.";
+          return;
+        }
+
+        try {
+          state.wmsLayer = L.tileLayer.wms(url, {
+            layers: layers,
+            format: "image/png",
+            transparent: true,
+            opacity: Math.max(0.35, state.opacity),
+            maxZoom: 18,
+            zIndex: 450
+          }).addTo(state.map);
+          state.wmsActive = true;
+          btn.textContent = "WMS entfernen";
+          status.textContent = `Aktiv: ${layers}`;
+        } catch (err) {
+          status.textContent = "Fehler beim Laden des WMS.";
+        }
+      }
+
+      /* =====================================================================
+         8. GIS PUNKT-ABFRAGE (Identify)
+         ===================================================================== */
+      function handleMapClick(e) {
+        const lat = e.latlng.lat;
+        const lon = e.latlng.lng;
+        const tIdx = state.gridStartIdx + state.timeIndex;
+        const cfg = getActiveVisualConfig();
+        const interpTemp = interpolateAtLatLon(lat, lon, "temperature_2m", tIdx);
+        const interpFeel = interpolateAtLatLon(lat, lon, "apparent_temperature", tIdx);
+        const interpDiff = isNum(interpTemp) && isNum(interpFeel) ? interpFeel - interpTemp : null;
+        const dStr = isNum(interpDiff) ? `${interpDiff > 0 ? "+" : ""}${fmtNum(interpDiff, 1, " °C")}` : "–";
+        const interpOther = state.activeLayer !== "temp" ? interpolateAtLatLon(lat, lon, cfg.field, tIdx) : null;
+
+        if (state.clickMarker) state.map.removeLayer(state.clickMarker);
+        const crossIcon = L.divIcon({
+          className: "",
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+          html: `<svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="#255c7d" stroke-width="2"/><line x1="12" y1="1" x2="12" y2="23" stroke="#255c7d" stroke-width="1.6"/><line x1="1" y1="12" x2="23" y2="12" stroke="#255c7d" stroke-width="1.6"/></svg>`
+        });
+        state.clickMarker = L.marker([lat, lon], { icon: crossIcon }).addTo(state.map);
+
+        const pop = document.createElement("div");
+        pop.className = "tabular";
+        pop.innerHTML = `
+          <div style="font-weight:600;font-size:0.88rem;">GIS Punkt-Abfrage</div>
+          <div style="color:var(--text-muted);font-size:0.74rem;margin-bottom:6px;">${lat.toFixed(4)}° N, ${Math.abs(lon).toFixed(4)}° W</div>
+          <div>Echt: <strong>${fmtNum(interpTemp, 1, " °C")}</strong> · Gefühlt: <strong>${fmtNum(interpFeel, 1, " °C")}</strong></div>
+          <div>Differenz (Δ): <strong>${dStr}</strong>${isNum(interpDiff) && interpDiff <= -3 ? " (Windchill)" : ""}</div>
+          ${state.activeLayer !== "temp" ? `<div>${cfg.label}: <strong>${fmtNum(interpOther, 1, " " + cfg.unit)}</strong></div>` : ""}
+          <div style="margin-top:10px;">
+            <button type="button" class="btn btn-sm btn-primary" style="width:100%;">Live-Höhe &amp; 3-Modell-Detail</button>
+          </div>
+        `;
+        pop.querySelector("button").addEventListener("click", () => {
+          const customSpot = {
+            id: `pt_${lat.toFixed(3)}_${lon.toFixed(3)}`,
+            name: "Kartenpunkt",
+            fullName: `Kartenpunkt (${lat.toFixed(3)}° N, ${Math.abs(lon).toFixed(3)}° W)`,
+            lat, lon, elevation: null,
+            region: `${lat.toFixed(4)}° N, ${Math.abs(lon).toFixed(4)}° W`,
+            isMountain: false,
+            prRoutes: []
+          };
+          selectSpot(customSpot, true);
+          state.map.closePopup();
+          document.getElementById("detailContainer").scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+
+        state.clickMarker.bindPopup(pop).openPopup();
+      }
+
+      /* =====================================================================
+         9. LEAFLET KARTE INITIALISIEREN (inkl. Klick-Schutz für schwebende Pills)
+         ===================================================================== */
+      function initMap() {
+        state.map = L.map("gisMap", {
+          center: [32.74, -16.98],
+          zoom: 10,
+          minZoom: 9,
+          maxZoom: 17,
+          zoomControl: true,
+          attributionControl: false
+        });
+
+        state.basemaps = {
+          topo: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+            maxNativeZoom: 15,
+            maxZoom: 17
+          }),
+          osm: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxNativeZoom: 19,
+            maxZoom: 19
+          }),
+          sat: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+            maxNativeZoom: 17,
+            maxZoom: 18
+          })
+        };
+
+        state.basemaps.topo.addTo(state.map);
+
+        state.windGroup = L.layerGroup().addTo(state.map);
+        state.spotGroup = L.layerGroup().addTo(state.map);
+
+        // Verhindert, dass Tipps auf schwebende Glas-Pills die Karte anklicken
+        const fabEl = document.getElementById("mapFabGroup");
+        const barEl = document.getElementById("layerPills");
+        if (fabEl) {
+          L.DomEvent.disableClickPropagation(fabEl);
+          L.DomEvent.disableScrollPropagation(fabEl);
+        }
+        if (barEl) {
+          L.DomEvent.disableClickPropagation(barEl);
+          L.DomEvent.disableScrollPropagation(barEl);
+        }
+
+        state.map.on("click", handleMapClick);
+        renderLegend();
+      }
+
+      /* Gebündelte Abfrage: 35 Rasterpunkte + 18 exakte Spots in einem Request */
+      async function fetchWeatherGridAndSpots() {
+        const allPts = [...GRID_POINTS, ...SPOTS.map((s) => ({ lat: s.lat, lon: s.lon }))];
+        const lats = allPts.map((p) => p.lat.toFixed(4)).join(",");
+        const lons = allPts.map((p) => p.lon.toFixed(4)).join(",");
+        const url =
+          `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}` +
+          `&hourly=temperature_2m,apparent_temperature,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover_low` +
+          `&forecast_days=3&timezone=Atlantic%2FMadeira`;
+
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const json = await res.json();
+          const list = Array.isArray(json) ? json : [json];
+
+          state.gridHourly = list.slice(0, GRID_POINTS.length).map((item) => item && item.hourly ? item.hourly : null);
+          state.spotHourly = list.slice(GRID_POINTS.length).map((item) => item && item.hourly ? item.hourly : null);
+
+          if (state.gridHourly[0] && state.gridHourly[0].time) {
+            state.gridStartIdx = findStartHourIndex(state.gridHourly[0].time);
+          }
+          updateTimeLabel();
+          renderHeatmapCanvas();
+          renderWindVectors();
+          renderSpotMarkers();
+          renderOverview();
+        } catch (err) {
+          document.getElementById("overviewGrid").innerHTML = `<div class="muted">Wetterraster konnte nicht geladen werden. Bitte Verbindung prüfen.</div>`;
+        }
+      }
+
+      /* =====================================================================
+         10. IPMA AMTLICHE WARNUNGEN (streng zeitgefiltert)
+         ===================================================================== */
+      async function fetchIPMA() {
+        const el = document.getElementById("ipmaBanner");
+        const ipmaUrl = "https://www.ipma.pt/en/otempo/prev-sam/";
+        try {
+          const res = await fetch("https://api.ipma.pt/open-data/forecast/warnings/warnings_www.json", { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          if (!Array.isArray(data)) throw new Error("Format");
+
+          const now = new Date();
+          const active = data.filter((w) => {
+            if (!w || !IPMA_REGIONS[w.idAreaAviso]) return false;
+            const lvl = String(w.awarenessLevelID || "").toLowerCase();
+            if (lvl === "green" || !lvl) return false;
+            const start = new Date(w.startTime);
+            const end = new Date(w.endTime);
+            return !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && start <= now && now <= end;
+          });
+
+          if (!active.length) {
+            el.className = "status-banner status-ok";
+            el.innerHTML = `<div class="status-row"><span class="status-lead">${UI_ICONS.check(16)} Keine aktiven IPMA-Warnungen</span><a class="status-pill-link" href="${ipmaUrl}" target="_blank" rel="noopener noreferrer">IPMA ${UI_ICONS.ext(12)}</a></div>`;
+            return;
+          }
+
+          const rank = { yellow: 1, orange: 2, red: 3 };
+          let maxLvl = "yellow";
+          active.forEach((w) => {
+            const l = String(w.awarenessLevelID || "").toLowerCase();
+            if ((rank[l] || 0) > (rank[maxLvl] || 0)) maxLvl = l;
+          });
+
+          const lbl = { yellow: "Gelb", orange: "Orange", red: "Rot" };
+          el.className = `status-banner status-${maxLvl}`;
+          el.innerHTML = `
+            <div class="status-row">
+              <span class="status-lead">${UI_ICONS.alert(16)} Aktive IPMA-Warnungen (${active.length})</span>
+              <a class="status-pill-link" href="${ipmaUrl}" target="_blank" rel="noopener noreferrer">IPMA-Seite ${UI_ICONS.ext(12)}</a>
+            </div>
+            ${active.map((w) => `
+              <div class="ipma-item">
+                <strong>${escapeHtml(IPMA_REGIONS[w.idAreaAviso])} · ${lbl[String(w.awarenessLevelID).toLowerCase()] || w.awarenessLevelID}: ${escapeHtml(w.awarenessTypeName || "Warnung")}</strong>
+                <div class="tabular" style="font-size:0.74rem;opacity:0.86;">${formatIpmaDate(w.startTime)} – ${formatIpmaDate(w.endTime)}</div>
+                ${w.text ? `<div style="font-size:0.79rem;margin-top:2px;">${escapeHtml(w.text)}</div>` : ""}
+              </div>
+            `).join("")}
+          `;
+        } catch (err) {
+          el.className = "status-banner status-neutral";
+          el.innerHTML = `<div class="status-row"><span>IPMA-Warnungen aktuell nicht direkt abrufbar.</span><a class="status-pill-link" href="${ipmaUrl}" target="_blank" rel="noopener noreferrer">IPMA öffnen ${UI_ICONS.ext(12)}</a></div>`;
+        }
+      }
+
+      /* =====================================================================
+         11. INSEL-ÜBERSICHT & 3-MODELL-DETAILANSICHT (PIXEL NATIVE)
+         ===================================================================== */
+      function renderOverview() {
+        const grid = document.getElementById("overviewGrid");
+        const tIdx = state.gridStartIdx + state.timeIndex;
+        const filtered = SPOTS.map((spot, i) => ({ spot, i }))
+          .filter(({ spot }) => state.regionFilter === "all" || spot.filterGroup === state.regionFilter);
+
+        grid.innerHTML = filtered.map(({ spot, i }) => {
+          const h = state.spotHourly ? state.spotHourly[i] : null;
+          const isActive = state.activeSpot && state.activeSpot.id === spot.id;
+          const tRaw = h && h.temperature_2m ? h.temperature_2m[tIdx] : null;
+          const fRaw = h && h.apparent_temperature ? h.apparent_temperature[tIdx] : null;
+          const dRaw = isNum(tRaw) && isNum(fRaw) ? fRaw - tRaw : null;
+          const dBadge = isNum(dRaw) ? ` (${dRaw > 0 ? "+" : ""}${fmtNum(dRaw, 0, "°")})` : "";
+
+          const g = h && h.wind_gusts_10m ? fmtNum(h.wind_gusts_10m[tIdx], 0, " km/h") : "–";
+          const r = h && h.precipitation ? fmtNum(h.precipitation[tIdx], 1, " mm") : "–";
+          const c = h && h.cloud_cover_low ? fmtNum(h.cloud_cover_low[tIdx], 0, "%") : "–";
+
+          return `
+            <button type="button" class="spot-chip ${isActive ? "active" : ""}" data-spot-id="${spot.id}">
+              <div class="spot-chip-name">${escapeHtml(spot.fullName)}</div>
+              <div class="spot-chip-elev tabular">${spot.elevation} m · ${escapeHtml(spot.region.split(" /")[0])}</div>
+              <div class="spot-chip-temps tabular">
+                <span class="spot-chip-temp">${fmtNum(tRaw, 1, "°")}</span>
+                <span class="spot-chip-feel">Gef. ${fmtNum(fRaw, 1, "°")}${dBadge}</span>
+              </div>
+              <div class="spot-chip-meta tabular">
+                <span class="meta-inline">${UI_ICONS.wind(11)}${g}</span>
+                <span class="meta-inline">${UI_ICONS.drop(11)}${r}</span>
+                <span class="meta-inline">${UI_ICONS.cloud(11)}${c}</span>
+              </div>
+            </button>
+          `;
+        }).join("");
+
+        grid.querySelectorAll(".spot-chip").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const spot = SPOTS.find((s) => s.id === btn.getAttribute("data-spot-id"));
+            if (spot) {
+              selectSpot(spot);
+              if (state.map) state.map.panTo([spot.lat, spot.lon], { animate: true });
+            }
+          });
+        });
+      }
+
+      async function fetchSpotDetail(spot, force = false) {
+        const container = document.getElementById("detailContainer");
+        if (!force && state.detailCache[spot.id]) {
+          renderDetail(spot, state.detailCache[spot.id]);
+          return;
+        }
+        container.innerHTML = `<div class="card loading-box">Lade ECMWF, DWD ICON &amp; GFS für <strong>${escapeHtml(spot.fullName || spot.name)}</strong> …</div>`;
+
+        const elevParam = isNum(spot.elevation) ? `&elevation=${spot.elevation}` : "";
+        const base =
+          `latitude=${spot.lat.toFixed(4)}&longitude=${spot.lon.toFixed(4)}${elevParam}` +
+          `&current=temperature_2m,apparent_temperature,precipitation,weather_code,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_gusts_10m,wind_direction_10m` +
+          `&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,cloud_cover_low,cloud_cover_mid,cloud_cover_high,wind_speed_10m,wind_gusts_10m` +
+          `&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max` +
+          `&forecast_days=7&timezone=Atlantic%2FMadeira`;
+
+        const settled = await Promise.allSettled(
+          MODELS.map((m) => fetch(`https://api.open-meteo.com/v1/forecast?${base}&models=${m.key}`, { cache: "no-store" }).then((r) => {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          }))
+        );
+
+        const modelsData = {};
+        let anyOk = false;
+        settled.forEach((res, i) => {
+          const key = MODELS[i].key;
+          if (res.status === "fulfilled" && res.value && res.value.current) {
+            modelsData[key] = res.value;
+            anyOk = true;
+          } else {
+            modelsData[key] = null;
+          }
+        });
+
+        if (!anyOk) {
+          container.innerHTML = `<div class="card status-red"><strong>Fehler beim Laden</strong><br>Keine Wettermodelle erreichbar. Bitte Verbindung prüfen.</div>`;
+          return;
+        }
+
+        const firstValid = modelsData.icon_seamless || modelsData.gfs_seamless || modelsData.ecmwf_ifs025;
+        if (!isNum(spot.elevation) && firstValid && isNum(firstValid.elevation)) {
+          spot.elevation = Math.round(firstValid.elevation);
+          spot.isMountain = spot.elevation >= 700;
+        }
+
+        state.detailCache[spot.id] = { models: modelsData };
+        if (!modelsData[state.selectedModel]) {
+          state.selectedModel = modelsData.icon_seamless ? "icon_seamless" : modelsData.gfs_seamless ? "gfs_seamless" : "ecmwf_ifs025";
+        }
+        renderDetail(spot, state.detailCache[spot.id]);
+      }
+
+      function pickVal(modelsData, primaryKey, section, field, idx) {
+        const order = [primaryKey, "icon_seamless", "gfs_seamless", "ecmwf_ifs025"];
+        for (const k of order) {
+          const m = modelsData[k];
+          if (m && m[section] && Array.isArray(m[section][field]) && isNum(m[section][field][idx])) {
+            return m[section][field][idx];
+          }
+        }
+        return null;
+      }
+
+      function summarize24h(m) {
+        if (!m || !m.current || !m.hourly) return null;
+        const h = m.hourly;
+        const sIdx = findStartHourIndex(h.time);
+        const eIdx = Math.min(sIdx + 24, (h.time || []).length);
+        let minT = Infinity, maxT = -Infinity, sumR = 0, maxG = -Infinity, cnt = 0;
+        for (let i = sIdx; i < eIdx; i++) {
+          const t = h.temperature_2m ? h.temperature_2m[i] : null;
+          const r = h.precipitation ? h.precipitation[i] : null;
+          const g = h.wind_gusts_10m ? h.wind_gusts_10m[i] : null;
+          if (isNum(t)) { if (t < minT) minT = t; if (t > maxT) maxT = t; cnt++; }
+          if (isNum(r)) sumR += r;
+          if (isNum(g) && g > maxG) maxG = g;
+        }
+        return { curT: m.current.temperature_2m, minT: cnt ? minT : null, maxT: cnt ? maxT : null, rain24: sumR, maxG: maxG > -Infinity ? maxG : null, lowC: m.current.cloud_cover_low };
+      }
+
+      function computeAmpel(sums) {
+        const valid = Object.values(sums).filter(Boolean);
+        if (valid.length < 2) return { color: "yellow", title: "Eingeschränkt", reason: "Nur 1 Modell verfügbar." };
+        const temps = valid.map((s) => s.maxT).filter(isNum);
+        const rains = valid.map((s) => s.rain24).filter(isNum);
+        const tSpread = temps.length >= 2 ? Math.max(...temps) - Math.min(...temps) : 0;
+        const rSpread = rains.length >= 2 ? Math.max(...rains) - Math.min(...rains) : 0;
+
+        let color = "green", title = "Modelle einig";
+        if (tSpread > 4.0 || rSpread > 4.0) { color = "red"; title = "Unsichere Lage"; }
+        else if (tSpread > 2.0 || rSpread > 1.0) { color = "yellow"; title = "Leichte Streuung"; }
+        return { color, title, reason: `24h Temp.-Spanne ${fmtNum(tSpread, 1, " °C")} · Regen-Spanne ${fmtNum(rSpread, 1, " mm")}` };
+      }
+
+      function renderDetail(spot, cacheEntry) {
+        const container = document.getElementById("detailContainer");
+        const modelsData = cacheEntry.models;
+        const primary = modelsData[state.selectedModel] || modelsData.icon_seamless || modelsData.gfs_seamless || modelsData.ecmwf_ifs025;
+        const cur = primary.current || {};
+        const wmo = getWmo(cur.weather_code);
+        const wDir = getWindDir(cur.wind_direction_10m);
+        const startIdx = findStartHourIndex(primary.hourly ? primary.hourly.time : []);
+        const curProb = pickVal(modelsData, state.selectedModel, "hourly", "precipitation_probability", startIdx);
+
+        const rawDiff = isNum(cur.temperature_2m) && isNum(cur.apparent_temperature) ? cur.apparent_temperature - cur.temperature_2m : null;
+        const diffChill = isNum(rawDiff) ? -rawDiff : 0;
+        const showChill = diffChill >= 3.0 || (isNum(cur.wind_gusts_10m) && cur.wind_gusts_10m >= 35);
+
+        const cLow = isNum(cur.cloud_cover_low) ? Math.round(cur.cloud_cover_low) : null;
+        const cMid = isNum(cur.cloud_cover_mid) ? Math.round(cur.cloud_cover_mid) : null;
+        const cHigh = isNum(cur.cloud_cover_high) ? Math.round(cur.cloud_cover_high) : null;
+
+        let cloudHint = "Gute Sichtbedingungen – wenig tiefe Bewölkung.";
+        if (isNum(cLow) && cLow >= 65 && spot.isMountain) cloudHint = "Hohes Nebel- und Passatwolken-Risiko in den Bergen – vor Abfahrt Live-Webcam prüfen.";
+        else if (isNum(cLow) && cLow >= 65) cloudHint = "Viele tiefe Wolken – in den höheren Lagen oft dichter Nebel.";
+
+        const sums = {
+          icon_seamless: summarize24h(modelsData.icon_seamless),
+          ecmwf_ifs025: summarize24h(modelsData.ecmwf_ifs025),
+          gfs_seamless: summarize24h(modelsData.gfs_seamless)
+        };
+        const ampel = computeAmpel(sums);
+
+        const hTimes = (primary.hourly && primary.hourly.time) || [];
+        const hLim = Math.min(startIdx + 48, hTimes.length);
+        let hourlyHtml = "";
+        for (let i = startIdx; i < hLim; i++) {
+          const ts = hTimes[i] || "";
+          const hh = ts.slice(11, 16) || "–";
+          const dLbl = (i === startIdx || hh === "00:00") ? formatDayName(ts.slice(0, 10)) : "&nbsp;";
+          const hw = getWmo(pickVal(modelsData, state.selectedModel, "hourly", "weather_code", i));
+          hourlyHtml += `
+            <div class="hour-card tabular">
+              <div class="hour-day">${dLbl}</div>
+              <div class="hour-time">${hh}</div>
+              <div class="hour-icon">${weatherSvg(hw.kind, 20)}</div>
+              <div class="hour-temp">${fmtNum(pickVal(modelsData, state.selectedModel, "hourly", "temperature_2m", i), 0, "°")}</div>
+              <div class="hour-sub">Gef. ${fmtNum(pickVal(modelsData, state.selectedModel, "hourly", "apparent_temperature", i), 0, "°")}</div>
+              <div class="hour-sub">${UI_ICONS.wind(11)}${fmtNum(pickVal(modelsData, state.selectedModel, "hourly", "wind_gusts_10m", i), 0, "")}</div>
+              <div class="hour-sub">${UI_ICONS.drop(11)}${fmtNum(pickVal(modelsData, state.selectedModel, "hourly", "precipitation", i), 1, "")}</div>
+              <div class="hour-sub">${UI_ICONS.cloud(11)}${fmtNum(pickVal(modelsData, state.selectedModel, "hourly", "cloud_cover_low", i), 0, "%")}</div>
+            </div>
+          `;
+        }
+
+        const dTimes = (primary.daily && primary.daily.time) || [];
+        const dailyHtml = dTimes.map((dt, i) => {
+          const dw = getWmo(pickVal(modelsData, state.selectedModel, "daily", "weather_code", i));
+          return `
+            <div class="day-row tabular">
+              <div><div class="day-name">${i === 0 ? "Heute" : formatDayName(dt)}</div><div class="day-desc">${escapeHtml(dw.text)}</div></div>
+              <div class="day-icon">${weatherSvg(dw.kind, 22)}</div>
+              <div class="day-right">
+                <div class="day-temps">${fmtNum(pickVal(modelsData, state.selectedModel, "daily", "temperature_2m_min", i), 0, "°")} / ${fmtNum(pickVal(modelsData, state.selectedModel, "daily", "temperature_2m_max", i), 0, "°")}</div>
+                <div class="day-meta">
+                  <span class="meta-inline">${UI_ICONS.drop(11)}${fmtNum(pickVal(modelsData, state.selectedModel, "daily", "precipitation_sum", i), 1, " mm")} (${fmtNum(pickVal(modelsData, state.selectedModel, "daily", "precipitation_probability_max", i), 0, "%")})</span>
+                  <span class="meta-inline">${UI_ICONS.wind(11)}${fmtNum(pickVal(modelsData, state.selectedModel, "daily", "wind_gusts_10m_max", i), 0, " km/h")}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        const deltaText = isNum(rawDiff) ? `Δ ${rawDiff > 0 ? "+" : ""}${fmtNum(rawDiff, 1, " °C")}` : "Δ –";
+
+        container.innerHTML = `
+          <div class="card" style="margin-bottom:14px;">
+            <div class="hero-top">
+              <div>
+                <div class="hero-eyebrow tabular">${escapeHtml(spot.region)} · ${isNum(spot.elevation) ? spot.elevation + " m ü. NN" : "Höhe ermittelt"}</div>
+                <h1 class="hero-title">${escapeHtml(spot.fullName || spot.name)}</h1>
+              </div>
+              <span class="hero-status-pill">${weatherSvg(wmo.kind, 16)}<span>${escapeHtml(wmo.text)}</span></span>
+            </div>
+
+            <div class="hero-temp-row tabular">
+              <div class="hero-temp-left">
+                <span class="hero-temp-big">${fmtNum(cur.temperature_2m, 1, "°")}</span>
+                <div class="hero-feel-block">
+                  <span class="hero-feel-val">Gefühlt ${fmtNum(cur.apparent_temperature, 1, "°")}</span>
+                  <span class="hero-feel-sub">${diffChill >= 1 ? fmtNum(diffChill, 1, " °C kälter durch Wind") : "Kaum Windchill"}</span>
+                </div>
+              </div>
+              <span class="delta-pill ${diffChill >= 3 ? "cold" : ""}">${deltaText}</span>
+            </div>
+
+            ${showChill ? `<div class="chill-banner">${UI_ICONS.shield(18)}<span><strong>Windchill / After-Chill:</strong> Trockenes Wechselshirt &amp; Windschutz einpacken.</span></div>` : ""}
+
+            <div class="metrics-grid tabular">
+              <div class="metric-tile">
+                <div class="metric-label">${UI_ICONS.compass(13)} Wind &amp; Richtung</div>
+                <div class="metric-val">${fmtNum(cur.wind_speed_10m, 0)} <span class="metric-unit">km/h · ${wDir.label}</span></div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">${UI_ICONS.wind(13)} Windböen</div>
+                <div class="metric-val">${fmtNum(cur.wind_gusts_10m, 0)} <span class="metric-unit">km/h</span></div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">${UI_ICONS.drop(13)} Niederschlag</div>
+                <div class="metric-val">${fmtNum(cur.precipitation, 1)} <span class="metric-unit">mm · ${fmtNum(curProb, 0, "%")}</span></div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">${UI_ICONS.cloud(13)} Tiefe Wolken</div>
+                <div class="metric-val">${fmtNum(cLow, 0)} <span class="metric-unit">%</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div class="section-head">
+              <h2 class="section-title">Wolkenhöhen &amp; Nebelgrenze</h2>
+            </div>
+            <div class="cloud-list tabular">
+              <div><div class="cloud-row-head"><span>Tiefe Wolken (&lt; 2 km / Nebel)</span><strong>${fmtNum(cLow, 0, " %")}</strong></div><div class="bar-track"><div class="bar-fill" style="width:${cLow || 0}%;"></div></div></div>
+              <div><div class="cloud-row-head"><span>Mittlere Wolken (2–6 km)</span><strong>${fmtNum(cMid, 0, " %")}</strong></div><div class="bar-track"><div class="bar-fill" style="width:${cMid || 0}%;"></div></div></div>
+              <div><div class="cloud-row-head"><span>Hohe Wolken (&gt; 6 km)</span><strong>${fmtNum(cHigh, 0, " %")}</strong></div><div class="bar-track"><div class="bar-fill" style="width:${cHigh || 0}%;"></div></div></div>
+            </div>
+            <div class="cloud-hint">${cloudHint}</div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div class="section-head">
+              <h2 class="section-title">3-Modell-Vergleich (24h)</h2>
+              <span class="ampel-pill ampel-${ampel.color}"><span class="ampel-dot"></span>${ampel.title}</span>
+            </div>
+            <div class="ampel-reason tabular">${ampel.reason}</div>
+            <div class="table-wrap">
+              <table class="model-table tabular">
+                <thead><tr><th>Modell</th><th>Aktuell</th><th>24h Min/Max</th><th>24h Regen</th><th>Max Böen</th><th>Tiefe W.</th></tr></thead>
+                <tbody>
+                  ${MODELS.map((m) => {
+                    const s = sums[m.key];
+                    return s
+                      ? `<tr><td>${m.label}</td><td>${fmtNum(s.curT, 1, "°")}</td><td>${fmtNum(s.minT, 0, "°")} / ${fmtNum(s.maxT, 0, "°")}</td><td>${fmtNum(s.rain24, 1, " mm")}</td><td>${fmtNum(s.maxG, 0, " km/h")}</td><td>${fmtNum(s.lowC, 0, "%")}</td></tr>`
+                      : `<tr><td>${m.label}</td><td colspan="5" style="text-align:center;color:var(--text-muted);">nicht verfügbar</td></tr>`;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div class="section-head">
+              <h2 class="section-title">48-Stunden-Verlauf</h2>
+              <span class="section-sub">Madeira-Zeit</span>
+            </div>
+            <div class="model-tabs">
+              ${MODELS.map((m) => `<button type="button" class="model-tab ${state.selectedModel === m.key ? "active" : ""}" data-model="${m.key}" ${modelsData[m.key] ? "" : "disabled"}>${m.label}</button>`).join("")}
+            </div>
+            <div class="hourly-strip">${hourlyHtml || '<div class="muted">Keine Stundendaten.</div>'}</div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div class="section-head">
+              <h2 class="section-title">7-Tage-Überblick</h2>
+            </div>
+            <div class="daily-list">${dailyHtml || '<div class="muted">Keine Tagesdaten.</div>'}</div>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <h2 class="section-title">PR-Routen &amp; Live-Webcams</h2>
+            </div>
+            ${spot.prRoutes && spot.prRoutes.length ? `<div class="badge-list">${spot.prRoutes.map((r) => `<span class="pr-badge">${escapeHtml(r)}</span>`).join("")}</div>` : ""}
+            <div class="link-row">
+              <a class="btn btn-row-link" href="https://www.netmadeira.com/webcams-madeira" target="_blank" rel="noopener noreferrer"><span>NetMadeira Webcams</span>${UI_ICONS.ext(15)}</a>
+              <a class="btn btn-row-link" href="https://www.webcammadeira.com/" target="_blank" rel="noopener noreferrer"><span>WebcamMadeira</span>${UI_ICONS.ext(15)}</a>
+            </div>
+          </div>
+        `;
+
+        container.querySelectorAll(".model-tab").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const k = btn.getAttribute("data-model");
+            if (k && modelsData[k]) {
+              state.selectedModel = k;
+              renderDetail(spot, cacheEntry);
+            }
+          });
+        });
+      }
+
+      /* =====================================================================
+         12. INTERAKTION, PLAY/PAUSE & EVENT-LISTENER
+         ===================================================================== */
+      function selectSpot(spot, force = false) {
+        state.activeSpot = spot;
+        renderOverview();
+        renderSpotMarkers();
+        fetchSpotDetail(spot, force);
+      }
+
+      function applyTimeStep(idx) {
+        state.timeIndex = idx;
+        document.getElementById("timeSlider").value = String(idx);
+        updateTimeLabel();
+        renderHeatmapCanvas();
+        renderWindVectors();
+        renderSpotMarkers();
+        renderOverview();
+        syncRadarLayer();
+      }
+
+      function togglePlay() {
+        const btn = document.getElementById("btnPlay");
+        if (state.playTimer) {
+          clearInterval(state.playTimer);
+          state.playTimer = null;
+          btn.textContent = "Play";
+        } else {
+          btn.textContent = "Pause";
+          state.playTimer = setInterval(() => {
+            const next = (state.timeIndex + 1) % 48;
+            applyTimeStep(next);
+          }, 650);
+        }
+      }
+
+      function handleGps() {
+        const msgEl = document.getElementById("gpsMessage");
+        if (!navigator.geolocation) {
+          msgEl.className = "status-banner status-yellow";
+          msgEl.textContent = "GPS wird von diesem Browser nicht unterstützt.";
+          msgEl.style.display = "flex";
+          return;
+        }
+        msgEl.className = "status-banner status-neutral";
+        msgEl.textContent = "Ermittle aktuellen GPS-Standort …";
+        msgEl.style.display = "flex";
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            msgEl.style.display = "none";
+            const lat = pos.coords.latitude, lon = pos.coords.longitude;
+            state.gpsSpot = {
+              id: `gps_${lat.toFixed(3)}_${lon.toFixed(3)}`,
+              name: "GPS",
+              fullName: "Mein Standort (GPS)",
+              lat, lon, elevation: null,
+              region: `${lat.toFixed(3)}° N, ${Math.abs(lon).toFixed(3)}° ${lon < 0 ? "W" : "O"}`,
+              isMountain: false, prRoutes: []
+            };
+            selectSpot(state.gpsSpot, true);
+            if (state.map) state.map.setView([lat, lon], 12);
+          },
+          (err) => {
+            msgEl.className = "status-banner status-yellow";
+            msgEl.textContent = err.code === 1 ? "Standortzugriff in Chrome bitte erlauben." : "GPS-Signal aktuell nicht verfügbar.";
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+        );
+      }
+
+      async function refreshAll() {
+        if (state.isLoading) return;
+        state.isLoading = true;
+        document.getElementById("refreshIcon").classList.add("spin");
+        state.detailCache = {};
+        try {
+          await Promise.allSettled([
+            fetchIPMA(),
+            fetchWeatherGridAndSpots(),
+            fetchRainViewer(),
+            fetchSpotDetail(state.activeSpot, true)
+          ]);
+          document.getElementById("lastUpdated").textContent = "Stand: " + getMadeiraNowLabel();
+        } finally {
+          state.isLoading = false;
+          document.getElementById("refreshIcon").classList.remove("spin");
+        }
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        precomputeIdw();
+        initMap();
+
+        // Schwebende Parameter-Pills auf der Karte
+        document.getElementById("layerPills").addEventListener("click", (e) => {
+          const btn = e.target.closest(".float-layer-btn");
+          if (!btn) return;
+          document.querySelectorAll("#layerPills .float-layer-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.activeLayer = btn.getAttribute("data-layer");
+          renderLegend();
+          renderHeatmapCanvas();
+          renderSpotMarkers();
+        });
+
+        // Regionen-Filter in der Insel-Übersicht
+        document.getElementById("regionFilters").addEventListener("click", (e) => {
+          const btn = e.target.closest(".filter-pill");
+          if (!btn) return;
+          document.querySelectorAll("#regionFilters .filter-pill").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.regionFilter = btn.getAttribute("data-region");
+          renderOverview();
+        });
+
+        // Layer- & WMS-Drawer umschalten
+        document.getElementById("btnToggleDrawer").addEventListener("click", () => {
+          const drawer = document.getElementById("gisDrawer");
+          const btn = document.getElementById("btnToggleDrawer");
+          const isOpen = drawer.classList.toggle("open");
+          btn.classList.toggle("active", isOpen);
+        });
+
+        // Basemap Umschalter
+        document.querySelectorAll('input[name="basemap"]').forEach((r) => {
+          r.addEventListener("change", (e) => {
+            Object.values(state.basemaps).forEach((l) => state.map.removeLayer(l));
+            state.basemaps[e.target.value].addTo(state.map);
+          });
+        });
+
+        // Overlays & WMS
+        document.getElementById("chkWind").addEventListener("change", renderWindVectors);
+        document.getElementById("chkSpots").addEventListener("change", renderSpotMarkers);
+        document.getElementById("chkRadar").addEventListener("change", syncRadarLayer);
+        document.getElementById("btnWmsToggle").addEventListener("click", toggleCustomWms);
+        document.getElementById("btnWmsPreset").addEventListener("click", () => {
+          document.getElementById("wmsUrl").value = "https://ows.mundialis.de/services/service?";
+          document.getElementById("wmsLayers").value = "SRTM30-Hillshade";
+        });
+
+        // Time Slider & Play/Pause
+        document.getElementById("timeSlider").addEventListener("input", (e) => {
+          if (state.playTimer) togglePlay();
+          applyTimeStep(parseInt(e.target.value, 10) || 0);
+        });
+        document.getElementById("btnPlay").addEventListener("click", togglePlay);
+
+        // Deckkraft-Slider (Standard 42 %)
+        document.getElementById("opacitySlider").addEventListener("input", (e) => {
+          const pct = parseInt(e.target.value, 10) || 0;
+          state.opacity = pct / 100;
+          document.getElementById("opacityLabel").textContent = pct + " %";
+          if (state.heatmapOverlay) state.heatmapOverlay.setOpacity(state.opacity);
+          if (state.wmsLayer) state.wmsLayer.setOpacity(Math.max(0.35, state.opacity));
+        });
+
+        // Vollbild & Zentrieren
+        document.getElementById("btnFullscreen").addEventListener("click", () => {
+          const w = document.getElementById("mapWrapper");
+          w.classList.toggle("fullscreen");
+          setTimeout(() => state.map.invalidateSize(), 230);
+        });
+        document.getElementById("btnCenter").addEventListener("click", () => {
+          state.map.setView([32.74, -16.98], 10, { animate: true });
+        });
+
+        document.getElementById("btnRefresh").addEventListener("click", refreshAll);
+        document.getElementById("btnGps").addEventListener("click", handleGps);
+
+        refreshAll();
+      });
+    })();
+  </script>
+</body>
+</html>
